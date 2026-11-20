@@ -5,6 +5,7 @@ import java.util.UUID;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -13,7 +14,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.shahaam.equipend.config.JwtService;
 import com.shahaam.equipend.exceptions.RecordNotFoundException;
+import com.shahaam.equipend.exceptions.RepeatingCredentialException;
 import com.shahaam.equipend.exceptions.UniqueIdentifierAlreaydExistsException;
+import com.shahaam.equipend.exceptions.UserNotFoundException;
 import com.shahaam.equipend.utils.ValidationsMethods;
 
 import lombok.RequiredArgsConstructor;
@@ -45,7 +48,7 @@ public class AuthService {
             throw new UniqueIdentifierAlreaydExistsException("Username or email");
         }
 
-        String jwtToken = jwtService.generateToken(user);
+        String jwtToken = jwtService.generateToken(user.getUserID());
 
         return new AuthenticationResponseDTO(
             user.getUserID(), user.getUsername(),
@@ -63,7 +66,7 @@ public class AuthService {
 
         User user = (User) authentication.getPrincipal();
 
-        String jwtToken = jwtService.generateToken(user);
+        String jwtToken = jwtService.generateToken(user.getUserID());
 
         return new AuthenticationResponseDTO(
             user.getUserID(), user.getUsername(), user.getFullName(),
@@ -92,6 +95,83 @@ public class AuthService {
         return mapToSearchResultsDTO(userRepo.findById(id).orElseThrow(
             () -> new RecordNotFoundException("User", id.toString())
         ));
+    }
+
+    @Transactional 
+    public CredentialsUpdateResponseDTO updateUsername(UUID id, UsernameUpdateRequestDTO req) {
+        ValidationsMethods.checkNullObject(id, "User ID");
+
+        User user = userRepo.findById(id).orElseThrow(() -> new UserNotFoundException());
+
+        if (!user.getPassword().equals(passwordEncoder.encode(req.password())))
+            throw new BadCredentialsException("Wrong Password");
+
+        if (user.getUsername().equals(req.newUsername()))
+            throw new RepeatingCredentialException("Username");
+        
+        if (userRepo.existsByUsername(req.newUsername()))
+            throw new UniqueIdentifierAlreaydExistsException("Username");
+
+        user.setUsername(req.newUsername());
+
+        return new CredentialsUpdateResponseDTO(
+            user.getUserID(), user.getUsername(), user.getFullName(), user.getEmail());
+    }
+    @Transactional 
+    public CredentialsUpdateResponseDTO updateName(UUID id, NameUpdateRequestDTO req) {
+        ValidationsMethods.checkNullObject(id, "User ID");
+
+        User user = userRepo.findById(id).orElseThrow(() -> new UserNotFoundException());
+
+        if (!user.getPassword().equals(passwordEncoder.encode(req.password())))
+            throw new BadCredentialsException("Wrong Password");
+
+        if (user.getFullName().equals(req.newFullName()))
+            throw new RepeatingCredentialException("Name");
+
+        user.setFullName(req.newFullName());
+
+        return new CredentialsUpdateResponseDTO(
+            user.getUserID(), user.getUsername(), user.getFullName(), user.getEmail());
+    }
+    @Transactional 
+    public CredentialsUpdateResponseDTO updateEmail(UUID id, EmailUpdateRequestDTO req) {
+        ValidationsMethods.checkNullObject(id, "User ID");
+
+        User user = userRepo.findById(id).orElseThrow(() -> new UserNotFoundException());
+
+        if (!user.getPassword().equals(passwordEncoder.encode(req.password())))
+            throw new BadCredentialsException("Wrong Password");
+
+        if (user.getEmail().equals(req.newEmail()))
+            throw new RepeatingCredentialException("Email");
+
+        if (userRepo.existsByEmail(req.newEmail()))
+            throw new UniqueIdentifierAlreaydExistsException("Email");
+
+        user.setEmail(req.newEmail());
+
+        return new CredentialsUpdateResponseDTO(
+            user.getUserID(), user.getUsername(), user.getFullName(), user.getEmail());
+    }
+    @Transactional
+    public CredentialsUpdateResponseDTO updatePassword(UUID id, PasswordUpdateRequestDTO req) {
+        ValidationsMethods.checkNullObject(id, "User ID");
+
+        User user = userRepo.findById(id).orElseThrow(() -> new UserNotFoundException());
+
+        if (!user.getPassword().equals(passwordEncoder.encode(req.currentPassword())))
+            throw new BadCredentialsException("Wrong Current Password");
+
+        if (user.getPassword().equals(passwordEncoder.encode(req.newPassword())))
+            throw new RepeatingCredentialException("Password");
+
+        ValidationsMethods.validatePassword(req.newPassword());
+
+        user.setPasswordHash(passwordEncoder.encode(req.newPassword()));
+
+        return new CredentialsUpdateResponseDTO(
+            user.getUserID(), user.getUsername(), user.getFullName(), user.getEmail());
     }
 
     protected User mapFromRegisterRequestDTO(RegisterRequestDTO req) {

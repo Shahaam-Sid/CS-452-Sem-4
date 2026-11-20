@@ -22,7 +22,6 @@ import com.shahaam.equipend.auth.User;
 import com.shahaam.equipend.auth.UserRepository;
 import com.shahaam.equipend.dto.SettlementRequestDTO;
 import com.shahaam.equipend.dto.SettlementResponseDTO;
-import com.shahaam.equipend.exceptions.AmountMismatchExpection;
 import com.shahaam.equipend.exceptions.RecordNotFoundException;
 import com.shahaam.equipend.models.Group;
 import com.shahaam.equipend.models.Settlement;

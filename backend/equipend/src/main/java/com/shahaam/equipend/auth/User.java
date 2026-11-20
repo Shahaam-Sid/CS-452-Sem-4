@@ -35,9 +35,9 @@ import com.shahaam.equipend.utils.ValidationsMethods;
 public class User implements UserDetails {
 
     @Getter
+    @EqualsAndHashCode.Include
     @Id
     @JdbcTypeCode(SqlTypes.BINARY)
-    @EqualsAndHashCode.Include
     @Column(name = "user_id", nullable = false, unique = true, columnDefinition = "BINARY(16)")
     private UUID userID;
     
@@ -51,7 +51,6 @@ public class User implements UserDetails {
 
     @Getter
     @Column(name = "email", nullable = false, unique = true, length = 255)
-    @EqualsAndHashCode.Include
     private String email;
 
     @Column(name = "password_hash", nullable = false)
