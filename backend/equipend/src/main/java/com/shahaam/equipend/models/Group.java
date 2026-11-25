@@ -82,8 +82,9 @@ public class Group {
             ValidationsMethods.checkLengthString(desc, 0, 200, "Group Description can be Maximum of 200 Characters");
 
             this.description = desc;
+        } else {
+            this.description = "";
         }
-        this.description = "";
     }
     public void setCurrency(String currency) {
         ValidationsMethods.checkNullString(currency, "Currency");

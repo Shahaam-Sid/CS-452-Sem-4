@@ -19,11 +19,13 @@ import com.shahaam.equipend.auth.User;
 import com.shahaam.equipend.auth.UserRepository;
 import com.shahaam.equipend.dto.GroupRequestDTO;
 import com.shahaam.equipend.dto.GroupResponseDTO;
+import com.shahaam.equipend.dto.GroupUpdateRequestDTO;
 import com.shahaam.equipend.exceptions.RecordNotFoundException;
 import com.shahaam.equipend.models.Group;
 import com.shahaam.equipend.models.GroupMember;
 import com.shahaam.equipend.repositories.GroupMembersRepository;
 import com.shahaam.equipend.repositories.GroupsRepository;
+
 
 @ExtendWith(MockitoExtension.class)
 class GroupServiceTest {
@@ -138,5 +140,62 @@ class GroupServiceTest {
 
         assertTrue(exception.getMessage().contains("Group"));
         verify(groupRepo, times(1)).findById(groupId);
+    }
+
+    @Test
+    void testUpdateGroupName_Success() {
+        GroupUpdateRequestDTO request = new GroupUpdateRequestDTO(
+            "Trip to Europe",
+            null
+        );
+        
+        when(groupRepo.findById(groupId)).thenReturn(Optional.of(group));
+
+        GroupResponseDTO res = groupService.update(request, groupId);
+
+        assertNotNull(res);
+        assertEquals("Trip to Europe", res.name());
+        assertEquals("Summer vacation expenses", res.description());
+
+        verify(groupRepo, times(1)).findById(groupId);
+
+    }
+    
+    @Test
+    void testUpdateDescription_Success() {
+        GroupUpdateRequestDTO request = new GroupUpdateRequestDTO(
+            null,
+            ""
+        );
+        
+        when(groupRepo.findById(groupId)).thenReturn(Optional.of(group));
+
+        GroupResponseDTO res = groupService.update(request, groupId);
+
+        assertNotNull(res);
+        assertEquals("Trip to Paris", res.name());
+        assertEquals("", res.description());
+
+        verify(groupRepo, times(1)).findById(groupId);
+
+    }
+
+    @Test
+    void testUpdateGroupName_NoChange() {
+        GroupUpdateRequestDTO request = new GroupUpdateRequestDTO(
+            null,
+            null
+        );
+        
+        when(groupRepo.findById(groupId)).thenReturn(Optional.of(group));
+
+        GroupResponseDTO res =  groupService.update(request, groupId);
+
+        assertNotNull(res);
+        assertEquals("Trip to Paris", res.name());
+        assertEquals("Summer vacation expenses", res.description());
+
+        verify(groupRepo, times(1)).findById(groupId);
+
     }
 }

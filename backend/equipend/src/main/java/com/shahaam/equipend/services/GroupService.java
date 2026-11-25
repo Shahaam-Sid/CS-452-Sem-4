@@ -53,7 +53,7 @@ public class GroupService implements ServicesInterface<GroupResponseDTO, GroupRe
         if (req.name() != null && !req.name().isBlank())
             group.setName(req.name());
 
-        if (req.description() != null && !req.description().isBlank())
+        if (req.description() != null)
             group.setDescription(req.description());
 
         return mapToGroupResponseDTO(group);
