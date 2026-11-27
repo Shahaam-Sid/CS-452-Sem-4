@@ -58,7 +58,7 @@ public class AuthController {
     ) {
         return  ResponseEntity.ok(authService.updateEmail(id, req));
     }
-    @PatchMapping("/update/fullname/{id}")
+    @PatchMapping("/update/password/{id}")
     public ResponseEntity<CredentialsUpdateResponseDTO> updatePassword(
         @PathVariable UUID id,
         @RequestBody @Valid PasswordUpdateRequestDTO req

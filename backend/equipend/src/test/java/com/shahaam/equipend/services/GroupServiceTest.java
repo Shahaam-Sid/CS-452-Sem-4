@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
@@ -21,10 +22,12 @@ import com.shahaam.equipend.dto.GroupRequestDTO;
 import com.shahaam.equipend.dto.GroupResponseDTO;
 import com.shahaam.equipend.dto.GroupUpdateRequestDTO;
 import com.shahaam.equipend.exceptions.RecordNotFoundException;
+import com.shahaam.equipend.exceptions.RemainingBalanceException;
 import com.shahaam.equipend.models.Group;
 import com.shahaam.equipend.models.GroupMember;
 import com.shahaam.equipend.repositories.GroupMembersRepository;
 import com.shahaam.equipend.repositories.GroupsRepository;
+import com.shahaam.equipend.repositories.SettlementsRepository;
 
 
 @ExtendWith(MockitoExtension.class)
@@ -36,6 +39,8 @@ class GroupServiceTest {
     private UserRepository userRepo;
     @Mock
     private GroupMembersRepository grpMemRepo;
+    @Mock
+    private SettlementsRepository settlementsRepo;
 
     @InjectMocks
     private GroupService groupService;
@@ -197,5 +202,43 @@ class GroupServiceTest {
 
         verify(groupRepo, times(1)).findById(groupId);
 
+    }
+    @Test 
+    void testDeleteGroup_Success() {
+        when(groupRepo.existsById(groupId)).thenReturn(true);
+        when(settlementsRepo.pendingBalance(groupId)).thenReturn(BigDecimal.ZERO);
+        
+        groupService.delete(groupId);
+
+        verify(groupRepo, times(1)).deleteById(groupId);
+    }
+
+    @Test 
+    void testDeleteGroup_ThrowRecordNotFound() {
+        when(groupRepo.existsById(groupId)).thenReturn(false);
+
+        RecordNotFoundException exception = assertThrows(
+            RecordNotFoundException.class,
+            () -> groupService.delete(groupId)
+        );
+
+        assertTrue(exception.getMessage().contains("Group"));
+
+        verify(groupRepo, never()).deleteById(groupId);
+    }
+
+    @Test 
+    void testDeleteGroup_ThrowRemainingBalance() {
+        when(groupRepo.existsById(groupId)).thenReturn(true);
+        when(settlementsRepo.pendingBalance(groupId)).thenReturn(BigDecimal.ONE);
+
+        RemainingBalanceException exception = assertThrows(
+            RemainingBalanceException.class,
+            () -> groupService.delete(groupId)
+        );
+
+        assertTrue(exception.getMessage().contains("remaining"));
+
+        verify(groupRepo, never()).deleteById(groupId);
     }
 }

@@ -1,5 +1,6 @@
 package com.shahaam.equipend.services;
 
+import java.math.BigDecimal;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -12,11 +13,13 @@ import com.shahaam.equipend.dto.GroupResponseDTO;
 import com.shahaam.equipend.dto.GroupUpdateRequestDTO;
 import com.shahaam.equipend.exceptions.DomainNotFoundException;
 import com.shahaam.equipend.exceptions.RecordNotFoundException;
+import com.shahaam.equipend.exceptions.RemainingBalanceException;
 import com.shahaam.equipend.interfaces.ServicesInterface;
 import com.shahaam.equipend.models.Group;
 import com.shahaam.equipend.models.GroupMember;
 import com.shahaam.equipend.repositories.GroupMembersRepository;
 import com.shahaam.equipend.repositories.GroupsRepository;
+import com.shahaam.equipend.repositories.SettlementsRepository;
 
 import lombok.RequiredArgsConstructor;
 
@@ -26,6 +29,7 @@ public class GroupService implements ServicesInterface<GroupResponseDTO, GroupRe
     private final GroupsRepository groupRepo;
     private final UserRepository userRepo;
     private final GroupMembersRepository grpMemRepo;
+    private final SettlementsRepository settlementsRepo;
 
     @Override
     @Transactional 
@@ -84,5 +88,18 @@ public class GroupService implements ServicesInterface<GroupResponseDTO, GroupRe
             group.getGroupID(), group.getName(), group.getDescription(), group.getCurrency(),
             group.getCreatedBy().getUserID(), group.getCreatedAt()
         );
+    }
+
+    public void delete(UUID id) {
+
+        if (!groupRepo.existsById(id))
+            throw new RecordNotFoundException("Group", id.toString());
+
+        BigDecimal balance = settlementsRepo.pendingBalance(id);
+
+        if (balance.compareTo(BigDecimal.ZERO) != 0)
+            throw new RemainingBalanceException(id.toString());
+
+        groupRepo.deleteById(id);
     }
 }

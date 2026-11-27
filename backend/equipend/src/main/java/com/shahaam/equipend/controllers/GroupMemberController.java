@@ -16,6 +16,8 @@ import com.shahaam.equipend.services.GroupMemberService;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -64,5 +66,17 @@ public class GroupMemberController {
         .buildAndExpand(groupId, userId).toUri();
 
         return ResponseEntity.created(location).body(res);
+    }
+    @DeleteMapping("/group/{groupId}/user/{userId}")
+    public ResponseEntity<Void> removeMember(
+        @PathVariable 
+        UUID groupId,
+        @PathVariable 
+        UUID userId
+    ) {
+
+        gms.removeMember(groupId, userId);
+
+        return ResponseEntity.noContent().build();
     }
 }

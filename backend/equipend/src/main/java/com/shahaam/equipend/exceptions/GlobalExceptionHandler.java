@@ -71,7 +71,8 @@ public class GlobalExceptionHandler {
         InvalidAmountException.class,
         InvalidDOBException.class,
         InvalidDomainException.class,
-        InvalidTimeException.class
+        InvalidTimeException.class,
+        RemainingBalanceException.class
     })
     public ResponseEntity<ErrorResponse> handleBusinessRule(
         RuntimeException ex,

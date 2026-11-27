@@ -1,5 +1,6 @@
 package com.shahaam.equipend.services;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
@@ -10,13 +11,16 @@ import com.shahaam.equipend.auth.User;
 import com.shahaam.equipend.auth.UserRepository;
 import com.shahaam.equipend.dto.GroupMemberRequestDTO;
 import com.shahaam.equipend.dto.GroupMemberResponseDTO;
+import com.shahaam.equipend.exceptions.MemberNotInGroupException;
 import com.shahaam.equipend.exceptions.RecordNotFoundException;
+import com.shahaam.equipend.exceptions.RemainingBalanceException;
 import com.shahaam.equipend.exceptions.UniqueIdentifierAlreaydExistsException;
 import com.shahaam.equipend.models.Group;
 import com.shahaam.equipend.models.GroupMember;
 import com.shahaam.equipend.models.GroupMemberID;
 import com.shahaam.equipend.repositories.GroupMembersRepository;
 import com.shahaam.equipend.repositories.GroupsRepository;
+import com.shahaam.equipend.repositories.SettlementsRepository;
 
 import lombok.RequiredArgsConstructor;
 
@@ -27,6 +31,7 @@ public class GroupMemberService {
     private final GroupMembersRepository grpMemberRepo;
     private final GroupsRepository groupsRepo;
     private final UserRepository userRepo;
+    private final SettlementsRepository settlementsRepo;
 
     @Transactional 
     public GroupMemberResponseDTO add(GroupMemberRequestDTO req) {
@@ -87,5 +92,23 @@ public class GroupMemberService {
             grpMember.getGroup().getGroupID(),
             grpMember.getJoinedAt()
         );
+    }
+    public void removeMember(UUID groupId, UUID userId) {
+
+        if (!userRepo.existsById(userId))
+            throw new RecordNotFoundException("User", userId.toString());
+
+        if (!groupsRepo.existsById(groupId))
+            throw new RecordNotFoundException("Group", groupId.toString());
+
+        if (!grpMemberRepo.existsByGroup_GroupIDAndUser_UserID(groupId, userId))
+            throw new MemberNotInGroupException(userId.toString(), groupId.toString());
+
+        BigDecimal balance = settlementsRepo.netBalance(groupId, userId);
+
+        if (balance.compareTo(BigDecimal.ZERO) != 0)
+            throw new RemainingBalanceException(groupId.toString(), userId.toString());
+
+        grpMemberRepo.deleteById(new GroupMemberID(groupId, userId));
     }
 }
