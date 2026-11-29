@@ -5,11 +5,13 @@ import java.util.List;
 import java.util.UUID;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
+import com.shahaam.equipend.auth.User;
 import com.shahaam.equipend.dto.GroupMemberRequestDTO;
 import com.shahaam.equipend.dto.GroupMemberResponseDTO;
 import com.shahaam.equipend.services.GroupMemberService;
@@ -57,9 +59,10 @@ public class GroupMemberController {
     }
     @PostMapping
     public ResponseEntity<GroupMemberResponseDTO> createMember(
-        @RequestBody @Valid GroupMemberRequestDTO req    
+        @RequestBody @Valid GroupMemberRequestDTO req,
+        @AuthenticationPrincipal User loggedInUser    
     ) {
-        GroupMemberResponseDTO res = gms.add(req);
+        GroupMemberResponseDTO res = gms.add(req, loggedInUser);
         String groupId = res.group().toString();
         String userId = res.user().toString();
         URI location = ServletUriComponentsBuilder.fromCurrentRequest().path("/group/{groupId}/user/{userId}")
@@ -67,15 +70,16 @@ public class GroupMemberController {
 
         return ResponseEntity.created(location).body(res);
     }
-    @DeleteMapping("/group/{groupId}/user/{userId}")
+    @DeleteMapping("remove/group/{groupId}/user/{userId}")
     public ResponseEntity<Void> removeMember(
         @PathVariable 
         UUID groupId,
         @PathVariable 
-        UUID userId
+        UUID userId,
+        @AuthenticationPrincipal User loggedInUser
     ) {
 
-        gms.removeMember(groupId, userId);
+        gms.removeMember(groupId, userId, loggedInUser);
 
         return ResponseEntity.noContent().build();
     }

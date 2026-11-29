@@ -5,11 +5,13 @@ import java.util.List;
 import java.util.UUID;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
+import com.shahaam.equipend.auth.User;
 import com.shahaam.equipend.dto.SettlementRequestDTO;
 import com.shahaam.equipend.dto.SettlementResponseDTO;
 import com.shahaam.equipend.services.SettlementService;
@@ -89,10 +91,11 @@ public class SettlementController {
     }
     @PostMapping
     public ResponseEntity<SettlementResponseDTO> createSettlement(
-        @RequestBody @Valid SettlementRequestDTO req
+        @RequestBody @Valid SettlementRequestDTO req,
+        @AuthenticationPrincipal User loggedInUser
     ) {
 
-        SettlementResponseDTO res = ss.add(req);
+        SettlementResponseDTO res = ss.add(req, loggedInUser);
         String id = res.settlementID().toString();
         URI location = ServletUriComponentsBuilder.fromCurrentRequest().path("/{id}")
         .buildAndExpand(id).toUri();

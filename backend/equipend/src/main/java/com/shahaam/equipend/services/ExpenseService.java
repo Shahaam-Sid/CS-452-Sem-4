@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,7 +22,6 @@ import com.shahaam.equipend.exceptions.InvalidAmountException;
 import com.shahaam.equipend.exceptions.MemberNotInGroupException;
 import com.shahaam.equipend.exceptions.RecordNotFoundException;
 import com.shahaam.equipend.exceptions.UserConflictException;
-import com.shahaam.equipend.interfaces.ServicesInterface;
 import com.shahaam.equipend.models.Expense;
 import com.shahaam.equipend.models.ExpenseSplit;
 import com.shahaam.equipend.models.Group;
@@ -35,7 +35,7 @@ import lombok.RequiredArgsConstructor;
 
 @Service
 @RequiredArgsConstructor 
-public class ExpenseService implements ServicesInterface<ExpenseResponseDTO, ExpenseRequestDTO, Void> {
+public class ExpenseService {
     
     private final ExpensesRepository expenseRepo;
     private final GroupsRepository groupsRepo;
@@ -48,9 +48,11 @@ public class ExpenseService implements ServicesInterface<ExpenseResponseDTO, Exp
         return expenseRepo.countByGroup_GroupID(groupID);
     }
 
-    @Override
     @Transactional
-    public ExpenseResponseDTO add(ExpenseRequestDTO req) {
+    public ExpenseResponseDTO add(ExpenseRequestDTO req, User loggedInUser) {
+
+        if (loggedInUser == null || !grpMemRepo.existsByGroup_GroupIDAndUser_UserID(req.groupID(), loggedInUser.getUserID()))
+            throw new AccessDeniedException("Access denied to create expense");
 
         if (!userRepo.existsById(req.createdBy()))
             throw new RecordNotFoundException("User", req.createdBy().toString());
@@ -62,10 +64,10 @@ public class ExpenseService implements ServicesInterface<ExpenseResponseDTO, Exp
             throw new RecordNotFoundException("Group", req.groupID().toString());
 
         if (!grpMemRepo.existsByGroup_GroupIDAndUser_UserID(req.groupID(), req.createdBy()))
-            throw new MemberNotInGroupException(req.groupID().toString(), req.createdBy().toString());
+            throw new MemberNotInGroupException(req.createdBy().toString(), req.groupID().toString());
 
         if (!grpMemRepo.existsByGroup_GroupIDAndUser_UserID(req.groupID(), req.paidBy()))
-            throw new MemberNotInGroupException(req.groupID().toString(), req.paidBy().toString());
+            throw new MemberNotInGroupException(req.paidBy().toString(), req.groupID().toString());
 
         if (req.amount().compareTo(BigDecimal.ZERO) <= 0)
             throw new InvalidAmountException("Expense Amount cannot be <= 0");
@@ -144,7 +146,6 @@ public class ExpenseService implements ServicesInterface<ExpenseResponseDTO, Exp
         return mapToExpenseResponseDTO(expense);
     }
 
-    @Override
     @Transactional(readOnly = true)
     public ExpenseResponseDTO get(UUID id) {
     

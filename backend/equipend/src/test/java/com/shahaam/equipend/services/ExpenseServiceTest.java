@@ -2,7 +2,6 @@ package com.shahaam.equipend.services;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 import java.math.BigDecimal;
@@ -24,8 +23,11 @@ import com.shahaam.equipend.auth.UserRepository;
 import com.shahaam.equipend.dto.ExpenseRequestDTO;
 import com.shahaam.equipend.dto.ExpenseResponseDTO;
 import com.shahaam.equipend.enums.SplitType;
+import com.shahaam.equipend.exceptions.AmountMismatchExpection;
+import com.shahaam.equipend.exceptions.InvalidAmountException;
 import com.shahaam.equipend.exceptions.MemberNotInGroupException;
 import com.shahaam.equipend.exceptions.RecordNotFoundException;
+import com.shahaam.equipend.exceptions.UserConflictException;
 import com.shahaam.equipend.models.Expense;
 import com.shahaam.equipend.models.Group;
 import com.shahaam.equipend.repositories.ExpenseSplitsRepository;
@@ -92,60 +94,41 @@ class ExpenseServiceTest {
     }
 
     @Test
-    void testAddExpense_EqualSplit_Success() {
+    void testAddExpense_AmountSplitMismatch_ThrowsException() {
         ExpenseRequestDTO request = new ExpenseRequestDTO(
                 "Dinner",
                 new BigDecimal("100.00"),
                 groupId,
-                userId1,
-                userId2,
-                SplitType.EQUAL,
+                userId1, // createdBy
+                userId2, // paidBy
+                SplitType.AMOUNT,
                 List.of(userId1, userId2),
-                Map.of(userId1, new BigDecimal("50.00"), userId2, new BigDecimal("50.00"))
+                Map.of(userId1, new BigDecimal("40.00"), userId2, new BigDecimal("40.00"))
         );
 
+        when(grpMemRepo.existsByGroup_GroupIDAndUser_UserID(groupId, userId1)).thenReturn(true);
+        when(grpMemRepo.existsByGroup_GroupIDAndUser_UserID(groupId, userId2)).thenReturn(true);
         when(userRepo.existsById(userId1)).thenReturn(true);
         when(userRepo.existsById(userId2)).thenReturn(true);
         when(groupsRepo.existsById(groupId)).thenReturn(true);
 
+        // needed because the mapper runs before the amount check
         when(groupsRepo.findById(groupId)).thenReturn(Optional.of(group));
         when(userRepo.findById(userId1)).thenReturn(Optional.of(user1));
         when(userRepo.findById(userId2)).thenReturn(Optional.of(user2));
-        
         when(expenseRepo.save(any(Expense.class))).thenReturn(expense);
-        // CRITICAL: Stub findById for split mapping lookup
-        when(expenseRepo.findById(any())).thenReturn(Optional.of(expense));
-        
-        when(grpMemRepo.existsByGroup_GroupIDAndUser_UserID(any(), any())).thenReturn(true);
 
-        ExpenseResponseDTO response = expenseService.add(request);
+        assertThrows(
+                AmountMismatchExpection.class,
+                () -> expenseService.add(request, user1)
+        );
 
-        assertNotNull(response);
-        assertEquals("Dinner", response.title());
-        verify(expenseRepo, times(1)).save(any(Expense.class));
-        verify(expenseRepo, times(1)).flush();
+        verify(expSplitRepo, never()).save(any());
     }
 
     @Test
     void testAddExpense_UserNotFound_ThrowsException() {
         ExpenseRequestDTO request = new ExpenseRequestDTO(
-                "Dinner", new BigDecimal("100.00"), groupId, userId1, userId2, SplitType.EQUAL, List.of(), Map.of()
-        );
-
-        when(userRepo.existsById(userId1)).thenReturn(false);
-
-        RecordNotFoundException exception = assertThrows(
-                RecordNotFoundException.class,
-                () -> expenseService.add(request)
-        );
-
-        assertTrue(exception.getMessage().contains("User"));
-        verify(expenseRepo, never()).save(any());
-    }
-
-    @Test
-    void testAddExpense_MemberNotInGroup_ThrowsException() {
-        ExpenseRequestDTO request = new ExpenseRequestDTO(
                 "Dinner",
                 new BigDecimal("100.00"),
                 groupId,
@@ -153,26 +136,107 @@ class ExpenseServiceTest {
                 userId2,
                 SplitType.EQUAL,
                 List.of(userId1, userId2),
-                Map.of()
+                null
         );
+
+        when(grpMemRepo.existsByGroup_GroupIDAndUser_UserID(groupId, userId1)).thenReturn(true);
+        when(userRepo.existsById(userId1)).thenReturn(false);
+
+        RecordNotFoundException exception = assertThrows(
+                RecordNotFoundException.class,
+                () -> expenseService.add(request, user1)
+        );
+
+        assertTrue(exception.getMessage().contains("User"));
+        verify(expenseRepo, never()).save(any());
+        verify(expSplitRepo, never()).save(any());
+    }
+
+    @Test
+    void testAddExpense_MemberNotInGroup_ThrowsException() {
+        UUID outsiderId = UUID.randomUUID();
+
+        ExpenseRequestDTO request = new ExpenseRequestDTO(
+                "Dinner",
+                new BigDecimal("100.00"),
+                groupId,
+                userId1,
+                userId2,
+                SplitType.EQUAL,
+                List.of(userId1, outsiderId),
+                null
+        );
+
+        // loggedInUser, createdBy, and paidBy are in the group; outsiderId is not
+        when(grpMemRepo.existsByGroup_GroupIDAndUser_UserID(groupId, userId1)).thenReturn(true);
+        when(grpMemRepo.existsByGroup_GroupIDAndUser_UserID(groupId, userId2)).thenReturn(true);
+        when(grpMemRepo.existsByGroup_GroupIDAndUser_UserID(groupId, outsiderId)).thenReturn(false);
 
         when(userRepo.existsById(userId1)).thenReturn(true);
         when(userRepo.existsById(userId2)).thenReturn(true);
         when(groupsRepo.existsById(groupId)).thenReturn(true);
 
-        when(groupsRepo.findById(groupId)).thenReturn(Optional.of(group));
-        when(userRepo.findById(userId1)).thenReturn(Optional.of(user1));
-        when(userRepo.findById(userId2)).thenReturn(Optional.of(user2));
-        
-        when(expenseRepo.save(any(Expense.class))).thenReturn(expense);
-        
-        // Simulate a participant who is NOT in the group
-        when(grpMemRepo.existsByGroup_GroupIDAndUser_UserID(eq(groupId), any())).thenReturn(false);
-
         assertThrows(
                 MemberNotInGroupException.class,
-                () -> expenseService.add(request)
+                () -> expenseService.add(request, user1)
         );
+
+        verify(expenseRepo, never()).save(any());
+        verify(expSplitRepo, never()).save(any());
+    }
+
+    @Test
+    void testAddExpense_DuplicateParticipants_ThrowsException() {
+        ExpenseRequestDTO request = new ExpenseRequestDTO(
+                "Dinner",
+                new BigDecimal("100.00"),
+                groupId,
+                userId1,
+                userId2,
+                SplitType.EQUAL,
+                List.of(userId1, userId1),
+                null
+        );
+
+        when(grpMemRepo.existsByGroup_GroupIDAndUser_UserID(groupId, userId1)).thenReturn(true);
+        when(grpMemRepo.existsByGroup_GroupIDAndUser_UserID(groupId, userId2)).thenReturn(true);
+        when(userRepo.existsById(userId1)).thenReturn(true);
+        when(userRepo.existsById(userId2)).thenReturn(true);
+        when(groupsRepo.existsById(groupId)).thenReturn(true);
+
+        assertThrows(
+                UserConflictException.class,
+                () -> expenseService.add(request, user1)
+        );
+
+        verify(expenseRepo, never()).save(any());
+    }
+
+    @Test
+    void testAddExpense_NonPositiveAmount_ThrowsException() {
+        ExpenseRequestDTO request = new ExpenseRequestDTO(
+                "Dinner",
+                BigDecimal.ZERO,
+                groupId,
+                userId1,
+                userId2,
+                SplitType.EQUAL,
+                List.of(userId1, userId2),
+                null
+        );
+
+        when(grpMemRepo.existsByGroup_GroupIDAndUser_UserID(groupId, userId1)).thenReturn(true);
+        when(grpMemRepo.existsByGroup_GroupIDAndUser_UserID(groupId, userId2)).thenReturn(true);
+        when(userRepo.existsById(userId1)).thenReturn(true);
+        when(userRepo.existsById(userId2)).thenReturn(true);
+        when(groupsRepo.existsById(groupId)).thenReturn(true);
+
+        assertThrows(
+                InvalidAmountException.class,
+                () -> expenseService.add(request, user1)
+        );
+
+        verify(expenseRepo, never()).save(any());
     }
 
     @Test

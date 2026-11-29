@@ -4,8 +4,8 @@ import java.util.List;
 import java.util.UUID;
 
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.shahaam.equipend.config.JwtService;
+import com.shahaam.equipend.exceptions.InvalidPasswordException;
 import com.shahaam.equipend.exceptions.RecordNotFoundException;
 import com.shahaam.equipend.exceptions.RepeatingCredentialException;
 import com.shahaam.equipend.exceptions.UniqueIdentifierAlreaydExistsException;
@@ -98,15 +99,19 @@ public class AuthService {
     }
 
     @Transactional 
-    public CredentialsUpdateResponseDTO updateUsername(UUID id, UsernameUpdateRequestDTO req) {
+    public CredentialsUpdateResponseDTO updateUsername(
+        UUID id,
+        UsernameUpdateRequestDTO req,
+        User loggedInUser
+    ) {
         ValidationsMethods.checkNullObject(id, "User ID");
+        if (loggedInUser == null || !loggedInUser.getUserID().equals(id))
+            throw new AccessDeniedException("Access Denied to User");
 
         User user = userRepo.findById(id).orElseThrow(() -> new UserNotFoundException());
 
-        
-
         if (!passwordEncoder.matches(req.password(), user.getPassword()))
-            throw new BadCredentialsException("Wrong Password");
+            throw new InvalidPasswordException("Wrong Password");
 
         if (user.getUsername().equals(req.newUsername().toLowerCase()))
             throw new RepeatingCredentialException("Username");
@@ -120,13 +125,19 @@ public class AuthService {
             user.getUserID(), user.getUsername(), user.getFullName(), user.getEmail());
     }
     @Transactional 
-    public CredentialsUpdateResponseDTO updateName(UUID id, NameUpdateRequestDTO req) {
+    public CredentialsUpdateResponseDTO updateName(
+        UUID id,
+        NameUpdateRequestDTO req,
+        User loggedInUser
+    ) {
         ValidationsMethods.checkNullObject(id, "User ID");
+        if (loggedInUser == null || !loggedInUser.getUserID().equals(id))
+            throw new AccessDeniedException("Access Denied to User");
 
         User user = userRepo.findById(id).orElseThrow(() -> new UserNotFoundException());
 
         if (!passwordEncoder.matches(req.password(), user.getPassword()))
-            throw new BadCredentialsException("Wrong Password");
+            throw new InvalidPasswordException("Wrong Password");
 
         if (user.getFullName().equals(req.newFullName()))
             throw new RepeatingCredentialException("Name ");
@@ -137,13 +148,19 @@ public class AuthService {
             user.getUserID(), user.getUsername(), user.getFullName(), user.getEmail());
     }
     @Transactional 
-    public CredentialsUpdateResponseDTO updateEmail(UUID id, EmailUpdateRequestDTO req) {
+    public CredentialsUpdateResponseDTO updateEmail(
+        UUID id,
+        EmailUpdateRequestDTO req,
+        User loggedInUser
+    ) {
         ValidationsMethods.checkNullObject(id, "User ID");
+        if (loggedInUser == null || !loggedInUser.getUserID().equals(id))
+            throw new AccessDeniedException("Access Denied to User");
 
         User user = userRepo.findById(id).orElseThrow(() -> new UserNotFoundException());
 
         if (!passwordEncoder.matches(req.password(), user.getPassword()))
-            throw new BadCredentialsException("Wrong Password");
+            throw new InvalidPasswordException("Wrong Password");
 
         if (user.getEmail().equals(req.newEmail().toLowerCase()))
             throw new RepeatingCredentialException("Email ");
@@ -157,13 +174,19 @@ public class AuthService {
             user.getUserID(), user.getUsername(), user.getFullName(), user.getEmail());
     }
     @Transactional
-    public CredentialsUpdateResponseDTO updatePassword(UUID id, PasswordUpdateRequestDTO req) {
+    public CredentialsUpdateResponseDTO updatePassword(
+        UUID id,
+        PasswordUpdateRequestDTO req,
+        User loggedInUser
+    ) {
         ValidationsMethods.checkNullObject(id, "User ID");
+        if (loggedInUser == null || !loggedInUser.getUserID().equals(id))
+            throw new AccessDeniedException("Access Denied to User");
 
         User user = userRepo.findById(id).orElseThrow(() -> new UserNotFoundException());
 
         if (!passwordEncoder.matches(req.currentPassword(), user.getPassword()))
-            throw new BadCredentialsException("Wrong Current Password");
+            throw new InvalidPasswordException("Wrong Current Password");
 
         if (passwordEncoder.matches(req.newPassword(), user.getPassword()))
             throw new RepeatingCredentialException("Password");

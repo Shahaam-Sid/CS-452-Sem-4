@@ -16,6 +16,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.access.AccessDeniedException;
 
 import com.shahaam.equipend.auth.User;
 import com.shahaam.equipend.auth.UserRepository;
@@ -48,18 +49,24 @@ class GroupMemberServiceTest {
     private GroupMemberService groupMemberService;
 
     private UUID userId;
+    private UUID loggedInUserId;
     private UUID groupId;
     private User user;
+    private User loggedInUser;
     private Group group;
     private GroupMember groupMember;
 
     @BeforeEach
     void setUp() {
         userId = UUID.randomUUID();
+        loggedInUserId = UUID.randomUUID();
         groupId = UUID.randomUUID();
 
         user = new User();
         user.setUserID(userId);
+
+        loggedInUser = new User();
+        loggedInUser.setUserID(loggedInUserId);
 
         group = new Group();
         group.setGroupID(groupId);
@@ -76,6 +83,7 @@ class GroupMemberServiceTest {
                 Instant.now()
         );
 
+        when(grpMemberRepo.existsByGroup_GroupIDAndUser_UserID(groupId, loggedInUserId)).thenReturn(true);
         when(grpMemberRepo.existsByGroup_GroupIDAndUser_UserID(groupId, userId)).thenReturn(false);
         when(userRepo.existsById(userId)).thenReturn(true);
         when(groupsRepo.existsById(groupId)).thenReturn(true);
@@ -84,12 +92,13 @@ class GroupMemberServiceTest {
         when(groupsRepo.findById(groupId)).thenReturn(Optional.of(group));
         when(grpMemberRepo.save(any(GroupMember.class))).thenReturn(groupMember);
 
-        GroupMemberResponseDTO response = groupMemberService.add(request);
+        GroupMemberResponseDTO response = groupMemberService.add(request, loggedInUser);
 
         assertNotNull(response);
         assertEquals(userId, response.user());
         assertEquals(groupId, response.group());
 
+        verify(grpMemberRepo, times(1)).existsByGroup_GroupIDAndUser_UserID(groupId, loggedInUserId);
         verify(grpMemberRepo, times(1)).existsByGroup_GroupIDAndUser_UserID(groupId, userId);
         verify(userRepo, times(1)).existsById(userId);
         verify(groupsRepo, times(1)).existsById(groupId);
@@ -104,12 +113,12 @@ class GroupMemberServiceTest {
                 Instant.now()
         );
 
-        // Simulate membership already existing
+        when(grpMemberRepo.existsByGroup_GroupIDAndUser_UserID(groupId, loggedInUserId)).thenReturn(true);
         when(grpMemberRepo.existsByGroup_GroupIDAndUser_UserID(groupId, userId)).thenReturn(true);
 
         assertThrows(
                 UniqueIdentifierAlreaydExistsException.class,
-                () -> groupMemberService.add(request)
+                () -> groupMemberService.add(request, loggedInUser)
         );
 
         verify(grpMemberRepo, times(1)).existsByGroup_GroupIDAndUser_UserID(groupId, userId);
@@ -125,12 +134,13 @@ class GroupMemberServiceTest {
                 Instant.now()
         );
 
+        when(grpMemberRepo.existsByGroup_GroupIDAndUser_UserID(groupId, loggedInUserId)).thenReturn(true);
         when(grpMemberRepo.existsByGroup_GroupIDAndUser_UserID(groupId, userId)).thenReturn(false);
         when(userRepo.existsById(userId)).thenReturn(false);
 
         RecordNotFoundException exception = assertThrows(
                 RecordNotFoundException.class,
-                () -> groupMemberService.add(request)
+                () -> groupMemberService.add(request, loggedInUser)
         );
 
         assertTrue(exception.getMessage().contains("User"));
@@ -146,13 +156,14 @@ class GroupMemberServiceTest {
                 Instant.now()
         );
 
+        when(grpMemberRepo.existsByGroup_GroupIDAndUser_UserID(groupId, loggedInUserId)).thenReturn(true);
         when(grpMemberRepo.existsByGroup_GroupIDAndUser_UserID(groupId, userId)).thenReturn(false);
         when(userRepo.existsById(userId)).thenReturn(true);
         when(groupsRepo.existsById(groupId)).thenReturn(false);
 
         RecordNotFoundException exception = assertThrows(
                 RecordNotFoundException.class,
-                () -> groupMemberService.add(request)
+                () -> groupMemberService.add(request, loggedInUser)
         );
 
         assertTrue(exception.getMessage().contains("Group"));
@@ -203,72 +214,91 @@ class GroupMemberServiceTest {
         verify(grpMemberRepo, times(1)).findByUser_UserID(userId);
     }
 
-    @Test 
+    @Test
     void testRemoveUser_Success() {
-
+        when(grpMemberRepo.existsByGroup_GroupIDAndUser_UserID(groupId, user.getUserID())).thenReturn(true);
         when(userRepo.existsById(userId)).thenReturn(true);
         when(groupsRepo.existsById(groupId)).thenReturn(true);
         when(grpMemberRepo.existsByGroup_GroupIDAndUser_UserID(groupId, userId)).thenReturn(true);
         when(settlementsRepo.netBalance(groupId, userId)).thenReturn(BigDecimal.ZERO);
 
-        groupMemberService.removeMember(groupId, userId);
+        groupMemberService.removeMember(groupId, userId, user);
 
         verify(grpMemberRepo, times(1)).deleteById(new GroupMemberID(groupId, userId));
     }
-    @Test 
-    void testRemoveUser_ThrowRecordNotFoundOfUser() {
 
+    @Test
+    void testRemoveUser_ThrowRecordNotFoundOfUser() {
+        when(grpMemberRepo.existsByGroup_GroupIDAndUser_UserID(groupId, user.getUserID())).thenReturn(true);
         when(userRepo.existsById(userId)).thenReturn(false);
 
-        RecordNotFoundException exception = assertThrows(RecordNotFoundException.class,
-            () -> groupMemberService.removeMember(groupId, userId));
+        RecordNotFoundException exception = assertThrows(
+                RecordNotFoundException.class,
+                () -> groupMemberService.removeMember(groupId, userId, user)
+        );
 
-        
         assertTrue(exception.getMessage().contains("User"));
-        verify(grpMemberRepo, never()).deleteById(new GroupMemberID(groupId, userId));
+        verify(grpMemberRepo, never()).deleteById(any());
     }
-    @Test 
-    void testRemoveUser_ThrowRecordNotFoundOfGroup() {
 
+    @Test
+    void testRemoveUser_ThrowRecordNotFoundOfGroup() {
+        when(grpMemberRepo.existsByGroup_GroupIDAndUser_UserID(groupId, user.getUserID())).thenReturn(true);
         when(userRepo.existsById(userId)).thenReturn(true);
         when(groupsRepo.existsById(groupId)).thenReturn(false);
 
-        RecordNotFoundException exception = assertThrows(RecordNotFoundException.class,
-            () -> groupMemberService.removeMember(groupId, userId));
+        RecordNotFoundException exception = assertThrows(
+                RecordNotFoundException.class,
+                () -> groupMemberService.removeMember(groupId, userId, user)
+        );
 
-        
         assertTrue(exception.getMessage().contains("Group"));
-        verify(grpMemberRepo, never()).deleteById(new GroupMemberID(groupId, userId));
+        verify(grpMemberRepo, never()).deleteById(any());
     }
-    @Test 
-    void testRemoveUser_ThrowMemberNotInGrouo() {
 
+    @Test
+    void testRemoveUser_ThrowMemberNotInGroup() {
+        when(grpMemberRepo.existsByGroup_GroupIDAndUser_UserID(groupId, loggedInUserId)).thenReturn(true);
         when(userRepo.existsById(userId)).thenReturn(true);
         when(groupsRepo.existsById(groupId)).thenReturn(true);
         when(grpMemberRepo.existsByGroup_GroupIDAndUser_UserID(groupId, userId)).thenReturn(false);
+
         MemberNotInGroupException exception = assertThrows(
-            MemberNotInGroupException.class,
-            () -> groupMemberService.removeMember(groupId, userId));
+                MemberNotInGroupException.class,
+                () -> groupMemberService.removeMember(groupId, userId, loggedInUser)
+        );
 
-        
         assertTrue(exception.getMessage().contains("not in Group"));
-        verify(grpMemberRepo, never()).deleteById(new GroupMemberID(groupId, userId));
+        verify(grpMemberRepo, never()).deleteById(any());
     }
-    @Test 
-    void testRemoveUser_ThrowsRemainingBalanceException() {
 
+    @Test
+    void testRemoveUser_ThrowsRemainingBalanceException() {
+        when(grpMemberRepo.existsByGroup_GroupIDAndUser_UserID(groupId, user.getUserID())).thenReturn(true);
         when(userRepo.existsById(userId)).thenReturn(true);
         when(groupsRepo.existsById(groupId)).thenReturn(true);
         when(grpMemberRepo.existsByGroup_GroupIDAndUser_UserID(groupId, userId)).thenReturn(true);
         when(settlementsRepo.netBalance(groupId, userId)).thenReturn(BigDecimal.ONE);
 
         RemainingBalanceException exception = assertThrows(
-            RemainingBalanceException.class,
-            () -> groupMemberService.removeMember(groupId, userId));
+                RemainingBalanceException.class,
+                () -> groupMemberService.removeMember(groupId, userId, user)
+        );
 
-        
         assertTrue(exception.getMessage().contains("balance is not 0"));
-        verify(grpMemberRepo, never()).deleteById(new GroupMemberID(groupId, userId));
+        verify(grpMemberRepo, never()).deleteById(any());
+    }
+    @Test
+    void testRemoveUser_LoggedInUserNotInGroup_ThrowsAccessDeniedException() {
+        when(grpMemberRepo.existsByGroup_GroupIDAndUser_UserID(groupId, user.getUserID())).thenReturn(false);
+
+        assertThrows(
+                AccessDeniedException.class,
+                () -> groupMemberService.removeMember(groupId, userId, user)
+        );
+
+        verify(userRepo, never()).existsById(any());
+        verify(grpMemberRepo, never()).deleteById(any());
     }
     
 }

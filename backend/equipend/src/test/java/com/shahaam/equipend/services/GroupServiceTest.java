@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 import java.math.BigDecimal;
+import org.springframework.security.access.AccessDeniedException;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
@@ -155,8 +156,9 @@ class GroupServiceTest {
         );
         
         when(groupRepo.findById(groupId)).thenReturn(Optional.of(group));
+        when(grpMemRepo.existsByGroup_GroupIDAndUser_UserID(groupId, user.getUserID())).thenReturn(true);
 
-        GroupResponseDTO res = groupService.update(request, groupId);
+        GroupResponseDTO res = groupService.update(request, groupId, user);
 
         assertNotNull(res);
         assertEquals("Trip to Europe", res.name());
@@ -164,6 +166,29 @@ class GroupServiceTest {
 
         verify(groupRepo, times(1)).findById(groupId);
 
+    }
+    @Test
+    void testUpdateGroupName_ThrowAccessDenied() {
+        GroupUpdateRequestDTO request = new GroupUpdateRequestDTO(
+            "Trip to Europe",
+            null
+        );
+        
+        User dummy = new User();
+        dummy.setUserID(UUID.randomUUID());
+
+        when(groupRepo.findById(groupId)).thenReturn(Optional.of(group));
+        when(grpMemRepo.existsByGroup_GroupIDAndUser_UserID(groupId, dummy.getUserID())).thenReturn(false);
+
+
+        AccessDeniedException exception = assertThrows(
+            AccessDeniedException.class,
+            () -> groupService.update(request, groupId, dummy)
+        );
+        
+        assertTrue(exception.getMessage().contains("denied"));
+
+        verify(groupRepo, times(1)).findById(groupId);
     }
     
     @Test
@@ -174,8 +199,9 @@ class GroupServiceTest {
         );
         
         when(groupRepo.findById(groupId)).thenReturn(Optional.of(group));
+        when(grpMemRepo.existsByGroup_GroupIDAndUser_UserID(groupId, user.getUserID())).thenReturn(true);
 
-        GroupResponseDTO res = groupService.update(request, groupId);
+        GroupResponseDTO res = groupService.update(request, groupId, user);
 
         assertNotNull(res);
         assertEquals("Trip to Paris", res.name());
@@ -193,8 +219,9 @@ class GroupServiceTest {
         );
         
         when(groupRepo.findById(groupId)).thenReturn(Optional.of(group));
+        when(grpMemRepo.existsByGroup_GroupIDAndUser_UserID(groupId, user.getUserID())).thenReturn(true);
 
-        GroupResponseDTO res =  groupService.update(request, groupId);
+        GroupResponseDTO res = groupService.update(request, groupId, user);
 
         assertNotNull(res);
         assertEquals("Trip to Paris", res.name());
@@ -206,9 +233,10 @@ class GroupServiceTest {
     @Test 
     void testDeleteGroup_Success() {
         when(groupRepo.existsById(groupId)).thenReturn(true);
+        when(grpMemRepo.existsByGroup_GroupIDAndUser_UserID(groupId, user.getUserID())).thenReturn(true);
         when(settlementsRepo.pendingBalance(groupId)).thenReturn(BigDecimal.ZERO);
         
-        groupService.delete(groupId);
+        groupService.delete(groupId, user);
 
         verify(groupRepo, times(1)).deleteById(groupId);
     }
@@ -219,7 +247,7 @@ class GroupServiceTest {
 
         RecordNotFoundException exception = assertThrows(
             RecordNotFoundException.class,
-            () -> groupService.delete(groupId)
+            () -> groupService.delete(groupId, user)
         );
 
         assertTrue(exception.getMessage().contains("Group"));
@@ -230,11 +258,12 @@ class GroupServiceTest {
     @Test 
     void testDeleteGroup_ThrowRemainingBalance() {
         when(groupRepo.existsById(groupId)).thenReturn(true);
+         when(grpMemRepo.existsByGroup_GroupIDAndUser_UserID(groupId, user.getUserID())).thenReturn(true);
         when(settlementsRepo.pendingBalance(groupId)).thenReturn(BigDecimal.ONE);
 
         RemainingBalanceException exception = assertThrows(
             RemainingBalanceException.class,
-            () -> groupService.delete(groupId)
+            () -> groupService.delete(groupId, user)
         );
 
         assertTrue(exception.getMessage().contains("remaining"));

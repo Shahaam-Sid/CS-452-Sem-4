@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,7 +35,10 @@ public class GroupMemberService {
     private final SettlementsRepository settlementsRepo;
 
     @Transactional 
-    public GroupMemberResponseDTO add(GroupMemberRequestDTO req) {
+    public GroupMemberResponseDTO add(GroupMemberRequestDTO req, User loggedInUser) {
+
+        if (loggedInUser == null || !grpMemberRepo.existsByGroup_GroupIDAndUser_UserID(req.group(), loggedInUser.getUserID()))
+            throw new AccessDeniedException("Access denied to add member");
 
         if (grpMemberRepo.existsByGroup_GroupIDAndUser_UserID(req.group(), req.user()))
             throw new UniqueIdentifierAlreaydExistsException("Group Membership");
@@ -93,7 +97,11 @@ public class GroupMemberService {
             grpMember.getJoinedAt()
         );
     }
-    public void removeMember(UUID groupId, UUID userId) {
+    @Transactional
+    public void removeMember(UUID groupId, UUID userId, User loggedInUser) {
+
+        if (loggedInUser == null || !grpMemberRepo.existsByGroup_GroupIDAndUser_UserID(groupId, loggedInUser.getUserID()))
+            throw new AccessDeniedException("Access denied to remove member");
 
         if (!userRepo.existsById(userId))
             throw new RecordNotFoundException("User", userId.toString());
@@ -110,5 +118,9 @@ public class GroupMemberService {
             throw new RemainingBalanceException(groupId.toString(), userId.toString());
 
         grpMemberRepo.deleteById(new GroupMemberID(groupId, userId));
+
+        if (grpMemberRepo.countByGroup_GroupID(groupId) == 0)
+            groupsRepo.deleteById(groupId);
+
     }
 }

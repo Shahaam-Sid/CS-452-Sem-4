@@ -3,6 +3,7 @@ package com.shahaam.equipend.services;
 import java.math.BigDecimal;
 import java.util.UUID;
 
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -47,12 +48,17 @@ public class GroupService implements ServicesInterface<GroupResponseDTO, GroupRe
         return mapToGroupResponseDTO(group);
     }
 
-    @Override 
     @Transactional
-    public GroupResponseDTO update(GroupUpdateRequestDTO req, UUID ID) {
+    public GroupResponseDTO update(GroupUpdateRequestDTO req, UUID id, User loggedInUser) {
         if (req == null) throw new DomainNotFoundException("Group Update Request");
+
+        if (loggedInUser == null)
+            throw new AccessDeniedException("Access denied to update group");
         
-        Group group = groupRepo.findById(ID).orElseThrow(() -> new RecordNotFoundException("Group", ID.toString()));
+        Group group = groupRepo.findById(id).orElseThrow(() -> new RecordNotFoundException("Group", id.toString()));
+
+        if (!grpMemRepo.existsByGroup_GroupIDAndUser_UserID(id, loggedInUser.getUserID()))
+            throw new AccessDeniedException("Access denied to update group");
 
         if (req.name() != null && !req.name().isBlank())
             group.setName(req.name());
@@ -74,6 +80,24 @@ public class GroupService implements ServicesInterface<GroupResponseDTO, GroupRe
         return mapToGroupResponseDTO(group);
     }
 
+    public void delete(UUID id, User loggedInUser) {
+
+        if (loggedInUser == null)
+            throw new AccessDeniedException("Access denied to delete group");
+
+        if (!groupRepo.existsById(id))
+            throw new RecordNotFoundException("Group", id.toString());
+
+        if (!grpMemRepo.existsByGroup_GroupIDAndUser_UserID(id, loggedInUser.getUserID()))
+            throw new AccessDeniedException("Access denied to delete group");
+
+        BigDecimal balance = settlementsRepo.pendingBalance(id);
+
+        if (balance.compareTo(BigDecimal.ZERO) != 0)
+            throw new RemainingBalanceException(id.toString());
+
+        groupRepo.deleteById(id);
+    }
     protected Group mapFromGroupRequestDTO(GroupRequestDTO req) {
 
         User user = userRepo.findById(req.createdBy()).orElseThrow(
@@ -88,18 +112,5 @@ public class GroupService implements ServicesInterface<GroupResponseDTO, GroupRe
             group.getGroupID(), group.getName(), group.getDescription(), group.getCurrency(),
             group.getCreatedBy().getUserID(), group.getCreatedAt()
         );
-    }
-
-    public void delete(UUID id) {
-
-        if (!groupRepo.existsById(id))
-            throw new RecordNotFoundException("Group", id.toString());
-
-        BigDecimal balance = settlementsRepo.pendingBalance(id);
-
-        if (balance.compareTo(BigDecimal.ZERO) != 0)
-            throw new RemainingBalanceException(id.toString());
-
-        groupRepo.deleteById(id);
     }
 }

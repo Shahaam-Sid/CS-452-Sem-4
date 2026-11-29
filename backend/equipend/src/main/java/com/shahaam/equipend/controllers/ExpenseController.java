@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.UUID;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -12,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
+import com.shahaam.equipend.auth.User;
 import com.shahaam.equipend.dto.ExpenseRequestDTO;
 import com.shahaam.equipend.dto.ExpenseResponseDTO;
 import com.shahaam.equipend.services.ExpenseService;
@@ -67,10 +69,11 @@ public class ExpenseController {
     }
     @PostMapping
     public ResponseEntity<ExpenseResponseDTO> addExpense(
-        @RequestBody @Valid ExpenseRequestDTO req
+        @RequestBody @Valid ExpenseRequestDTO req,
+        @AuthenticationPrincipal User loggedInUser
     ) {
         
-        ExpenseResponseDTO res = es.add(req);
+        ExpenseResponseDTO res = es.add(req, loggedInUser);
         String id = res.expenseID().toString();
         URI location = ServletUriComponentsBuilder.fromCurrentRequest().path("/{id}")
         .buildAndExpand(id).toUri();

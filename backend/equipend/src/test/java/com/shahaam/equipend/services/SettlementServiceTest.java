@@ -1,8 +1,13 @@
 package com.shahaam.equipend.services;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -17,15 +22,20 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.access.AccessDeniedException;
 
 import com.shahaam.equipend.auth.User;
 import com.shahaam.equipend.auth.UserRepository;
 import com.shahaam.equipend.dto.SettlementRequestDTO;
 import com.shahaam.equipend.dto.SettlementResponseDTO;
+import com.shahaam.equipend.exceptions.InvalidAmountException;
+import com.shahaam.equipend.exceptions.MemberNotInGroupException;
 import com.shahaam.equipend.exceptions.RecordNotFoundException;
+import com.shahaam.equipend.exceptions.UserConflictException;
 import com.shahaam.equipend.models.Group;
 import com.shahaam.equipend.models.Settlement;
 import com.shahaam.equipend.repositories.ExpenseSplitsRepository;
+import com.shahaam.equipend.repositories.GroupMembersRepository;
 import com.shahaam.equipend.repositories.GroupsRepository;
 import com.shahaam.equipend.repositories.SettlementsRepository;
 
@@ -42,37 +52,47 @@ class SettlementServiceTest {
     private GroupsRepository groupRepo;
 
     @Mock
+    private GroupMembersRepository grpMemRepo;
+
+    @Mock
     private ExpenseSplitsRepository expSpltRepo;
 
     @InjectMocks
     private SettlementService settlementService;
 
     private UUID settlementId;
-    private UUID paidToId;
     private UUID paidById;
+    private UUID paidToId;
     private UUID groupId;
+    private UUID loggedInUserId;
     private BigDecimal amount;
     private SettlementRequestDTO requestDTO;
-    private User mockPaidToUser;
+    private User loggedInUser;
     private User mockPaidByUser;
+    private User mockPaidToUser;
     private Group mockGroup;
     private Settlement mockSettlement;
 
     @BeforeEach
     void setUp() {
         settlementId = UUID.randomUUID();
-        paidToId = UUID.randomUUID();
         paidById = UUID.randomUUID();
+        paidToId = UUID.randomUUID();
         groupId = UUID.randomUUID();
+        loggedInUserId = UUID.randomUUID();
         amount = new BigDecimal("100.00");
 
+        // record order: note, amount, paidTo, paidBy, group
         requestDTO = new SettlementRequestDTO("Dinner settlement", amount, paidToId, paidById, groupId);
 
-        mockPaidToUser = new User();
-        mockPaidToUser.setUserID(paidToId);
+        loggedInUser = new User();
+        loggedInUser.setUserID(loggedInUserId);
 
         mockPaidByUser = new User();
         mockPaidByUser.setUserID(paidById);
+
+        mockPaidToUser = new User();
+        mockPaidToUser.setUserID(paidToId);
 
         mockGroup = new Group();
         mockGroup.setGroupID(groupId);
@@ -87,13 +107,10 @@ class SettlementServiceTest {
     @Test
     @DisplayName("Should return SettlementResponseDTO when valid settlement ID is provided")
     void get_Success() {
-        // Arrange
         when(settlementRepo.findById(settlementId)).thenReturn(Optional.of(mockSettlement));
 
-        // Act
         SettlementResponseDTO response = settlementService.get(settlementId);
 
-        // Assert
         assertNotNull(response);
         assertEquals(settlementId, response.settlementID());
         assertEquals("Dinner settlement", response.note());
@@ -107,160 +124,165 @@ class SettlementServiceTest {
     @Test
     @DisplayName("Should throw RecordNotFoundException when settlement is not found by ID")
     void get_ThrowsWhenNotFound() {
-        // Arrange
         when(settlementRepo.findById(settlementId)).thenReturn(Optional.empty());
 
-        // Act & Assert
-        assertThrows(
-                RecordNotFoundException.class,
-                () -> settlementService.get(settlementId)
-        );
+        assertThrows(RecordNotFoundException.class, () -> settlementService.get(settlementId));
+
         verify(settlementRepo).findById(settlementId);
     }
 
     // --- ADD TESTS ---
 
-    // @Test
-    // @DisplayName("Should add settlement successfully when validation passes")
-    // void add_Success() {
-    //     // Arrange
-    //     when(userRepo.existsById(paidToId)).thenReturn(true);
-    //     when(userRepo.existsById(paidById)).thenReturn(true);
-    //     when(groupRepo.existsById(groupId)).thenReturn(true);
-        
-    //     // Split and existing settlement checks
-    //     when(expSpltRepo.allRecordedSplitsBetween(paidById, paidToId)).thenReturn(new BigDecimal("150.00"));
-    //     when(settlementRepo.allRecordedSettlementBetween(paidById, paidToId)).thenReturn(new BigDecimal("20.00"));
+    @Test
+    @DisplayName("Should throw AccessDeniedException when loggedInUser is null or not in group")
+    void add_ThrowsAccessDeniedWhenUnauthorized() {
+        when(grpMemRepo.existsByGroup_GroupIDAndUser_UserID(groupId, loggedInUserId)).thenReturn(false);
 
-    //     // Mocks for mapping inside add()
-    //     when(userRepo.findById(paidToId)).thenReturn(Optional.of(mockPaidToUser));
-    //     when(userRepo.findById(paidById)).thenReturn(Optional.of(mockPaidByUser));
-    //     when(groupRepo.findById(groupId)).thenReturn(Optional.of(mockGroup));
-    //     when(settlementRepo.save(any(Settlement.class))).thenReturn(mockSettlement);
+        assertThrows(AccessDeniedException.class, () -> settlementService.add(requestDTO, null));
+        assertThrows(AccessDeniedException.class, () -> settlementService.add(requestDTO, loggedInUser));
 
-    //     // Act
-    //     SettlementResponseDTO response = settlementService.add(requestDTO);
-
-    //     // Assert
-    //     assertNotNull(response);
-    //     assertEquals(amount, response.amount());
-    //     assertEquals(paidToId, response.paidTo());
-    //     assertEquals(paidById, response.paidBy());
-    //     assertEquals(groupId, response.group());
-
-    //     verify(userRepo).existsById(paidToId);
-    //     verify(userRepo).existsById(paidById);
-    //     verify(groupRepo).existsById(groupId);
-    //     verify(expSpltRepo).allRecordedSplitsBetween(paidById, paidToId);
-    //     verify(settlementRepo).allRecordedSettlementBetween(paidById, paidToId);
-    //     verify(settlementRepo).save(any(Settlement.class));
-    // }
+        verify(settlementRepo, never()).save(any());
+    }
 
     @Test
-    @DisplayName("Should throw RecordNotFoundException when 'paidTo' user does not exist")
-    void add_ThrowsWhenPaidToUserNotFound() {
-        // Arrange
-        when(userRepo.existsById(paidToId)).thenReturn(false);
-
-        // Act & Assert
-        assertThrows(
-                RecordNotFoundException.class,
-                () -> settlementService.add(requestDTO)
+    @DisplayName("Should throw UserConflictException when paidBy and paidTo are the same user")
+    void add_ThrowsWhenPaidByEqualsPaidTo() {
+        SettlementRequestDTO selfPaymentDTO = new SettlementRequestDTO(
+                "Self payment", amount, paidById, paidById, groupId
         );
+        when(grpMemRepo.existsByGroup_GroupIDAndUser_UserID(groupId, loggedInUserId)).thenReturn(true);
 
-        verify(userRepo).existsById(paidToId);
-        verify(userRepo, never()).existsById(paidById);
+        assertThrows(UserConflictException.class, () -> settlementService.add(selfPaymentDTO, loggedInUser));
+
+        verify(settlementRepo, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Should throw InvalidAmountException when amount is zero or negative")
+    void add_ThrowsWhenAmountNotPositive() {
+        SettlementRequestDTO zeroAmountDTO = new SettlementRequestDTO(
+                "Zero", BigDecimal.ZERO, paidToId, paidById, groupId
+        );
+        when(grpMemRepo.existsByGroup_GroupIDAndUser_UserID(groupId, loggedInUserId)).thenReturn(true);
+
+        assertThrows(InvalidAmountException.class, () -> settlementService.add(zeroAmountDTO, loggedInUser));
+
         verify(settlementRepo, never()).save(any());
     }
 
     @Test
     @DisplayName("Should throw RecordNotFoundException when 'paidBy' user does not exist")
     void add_ThrowsWhenPaidByUserNotFound() {
-        // Arrange
-        when(userRepo.existsById(paidToId)).thenReturn(true);
-        when(userRepo.existsById(paidById)).thenReturn(false);
+        when(grpMemRepo.existsByGroup_GroupIDAndUser_UserID(groupId, loggedInUserId)).thenReturn(true);
+        when(userRepo.findById(paidById)).thenReturn(Optional.empty());
 
-        // Act & Assert
-        assertThrows(
-                RecordNotFoundException.class,
-                () -> settlementService.add(requestDTO)
-        );
+        assertThrows(RecordNotFoundException.class, () -> settlementService.add(requestDTO, loggedInUser));
 
-        verify(userRepo).existsById(paidById);
+        verify(userRepo).findById(paidById);
+        verify(userRepo, never()).findById(paidToId);
+        verify(settlementRepo, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Should throw RecordNotFoundException when 'paidTo' user does not exist")
+    void add_ThrowsWhenPaidToUserNotFound() {
+        when(grpMemRepo.existsByGroup_GroupIDAndUser_UserID(groupId, loggedInUserId)).thenReturn(true);
+        when(userRepo.findById(paidById)).thenReturn(Optional.of(mockPaidByUser));
+        when(userRepo.findById(paidToId)).thenReturn(Optional.empty());
+
+        assertThrows(RecordNotFoundException.class, () -> settlementService.add(requestDTO, loggedInUser));
+
+        verify(userRepo).findById(paidById);
+        verify(userRepo).findById(paidToId);
+        verify(groupRepo, never()).findById(any());
         verify(settlementRepo, never()).save(any());
     }
 
     @Test
     @DisplayName("Should throw RecordNotFoundException when group does not exist")
     void add_ThrowsWhenGroupNotFound() {
-        // Arrange
-        when(userRepo.existsById(paidToId)).thenReturn(true);
-        when(userRepo.existsById(paidById)).thenReturn(true);
-        when(groupRepo.existsById(groupId)).thenReturn(false);
+        when(grpMemRepo.existsByGroup_GroupIDAndUser_UserID(groupId, loggedInUserId)).thenReturn(true);
+        when(userRepo.findById(paidById)).thenReturn(Optional.of(mockPaidByUser));
+        when(userRepo.findById(paidToId)).thenReturn(Optional.of(mockPaidToUser));
+        when(groupRepo.findById(groupId)).thenReturn(Optional.empty());
 
-        // Act & Assert
-        assertThrows(
-                RecordNotFoundException.class,
-                () -> settlementService.add(requestDTO)
-        );
+        assertThrows(RecordNotFoundException.class, () -> settlementService.add(requestDTO, loggedInUser));
 
-        verify(groupRepo).existsById(groupId);
+        verify(groupRepo).findById(groupId);
         verify(settlementRepo, never()).save(any());
     }
 
-    // @Test
-    // @DisplayName("Should throw AmountMismatchExpection when allRecordedSplitsBetween returns ZERO")
-    // void add_ThrowsWhenSplitsAreZero() {
-    //     // Arrange
-    //     when(userRepo.existsById(paidToId)).thenReturn(true);
-    //     when(userRepo.existsById(paidById)).thenReturn(true);
-    //     when(groupRepo.existsById(groupId)).thenReturn(true);
-    //     when(expSpltRepo.allRecordedSplitsBetween(paidById, paidToId)).thenReturn(BigDecimal.ZERO);
+    @Test
+    @DisplayName("Should throw MemberNotInGroupException when paidBy is not in group")
+    void add_ThrowsWhenMemberNotInGroup() {
+        when(grpMemRepo.existsByGroup_GroupIDAndUser_UserID(groupId, loggedInUserId)).thenReturn(true);
+        when(userRepo.findById(paidById)).thenReturn(Optional.of(mockPaidByUser));
+        when(userRepo.findById(paidToId)).thenReturn(Optional.of(mockPaidToUser));
+        when(groupRepo.findById(groupId)).thenReturn(Optional.of(mockGroup));
+        when(grpMemRepo.existsByGroup_GroupIDAndUser_UserID(groupId, paidById)).thenReturn(false);
 
-    //     // Act & Assert
-    //     assertThrows(
-    //             AmountMismatchExpection.class,
-    //             () -> settlementService.add(requestDTO)
-    //     );
+        assertThrows(MemberNotInGroupException.class, () -> settlementService.add(requestDTO, loggedInUser));
 
-    //     verify(expSpltRepo).allRecordedSplitsBetween(paidById, paidToId);
-    //     verify(settlementRepo, never()).allRecordedSettlementBetween(any(), any());
-    //     verify(settlementRepo, never()).save(any());
-    // }
+        verify(settlementRepo, never()).save(any());
+    }
 
-    // @Test
-    // @DisplayName("Should throw AmountMismatchExpection when total settlements exceed total splits")
-    // void add_ThrowsWhenSettlementsExceedSplits() {
-    //     // Arrange
-    //     when(userRepo.existsById(paidToId)).thenReturn(true);
-    //     when(userRepo.existsById(paidById)).thenReturn(true);
-    //     when(groupRepo.existsById(groupId)).thenReturn(true);
-    //     when(expSpltRepo.allRecordedSplitsBetween(paidById, paidToId)).thenReturn(new BigDecimal("100.00"));
-    //     // Existing settlements = 50.00, requested amount = 60.00 -> total 110.00 > 100.00
-    //     when(settlementRepo.allRecordedSettlementBetween(paidById, paidToId)).thenReturn(new BigDecimal("50.00"));
+    @Test
+    @DisplayName("Should throw InvalidAmountException when amount exceeds outstanding balance")
+    void add_ThrowsWhenAmountExceedsOutstanding() {
+        when(grpMemRepo.existsByGroup_GroupIDAndUser_UserID(groupId, loggedInUserId)).thenReturn(true);
+        when(userRepo.findById(paidById)).thenReturn(Optional.of(mockPaidByUser));
+        when(userRepo.findById(paidToId)).thenReturn(Optional.of(mockPaidToUser));
+        when(groupRepo.findById(groupId)).thenReturn(Optional.of(mockGroup));
+        when(grpMemRepo.existsByGroup_GroupIDAndUser_UserID(groupId, paidById)).thenReturn(true);
+        when(grpMemRepo.existsByGroup_GroupIDAndUser_UserID(groupId, paidToId)).thenReturn(true);
 
-    //     // Act & Assert
-    //     assertThrows(
-    //             AmountMismatchExpection.class,
-    //             () -> settlementService.add(requestDTO)
-    //     );
+        // outstanding = (50 - 20) - (0 - 0) = 30.00 < 100.00
+        when(expSpltRepo.allRecordedSplitsBetween(groupId, paidToId, paidById)).thenReturn(new BigDecimal("50.00"));
+        when(settlementRepo.allRecordedSettlementBetween(groupId, paidById, paidToId)).thenReturn(new BigDecimal("20.00"));
+        when(expSpltRepo.allRecordedSplitsBetween(groupId, paidById, paidToId)).thenReturn(BigDecimal.ZERO);
+        when(settlementRepo.allRecordedSettlementBetween(groupId, paidToId, paidById)).thenReturn(BigDecimal.ZERO);
 
-    //     verify(settlementRepo).allRecordedSettlementBetween(paidById, paidToId);
-    //     verify(settlementRepo, never()).save(any());
-    // }
+        assertThrows(InvalidAmountException.class, () -> settlementService.add(requestDTO, loggedInUser));
+
+        verify(settlementRepo, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Should save settlement when valid and within outstanding balance")
+    void add_Success() {
+        when(grpMemRepo.existsByGroup_GroupIDAndUser_UserID(groupId, loggedInUserId)).thenReturn(true);
+        when(userRepo.findById(paidById)).thenReturn(Optional.of(mockPaidByUser));
+        when(userRepo.findById(paidToId)).thenReturn(Optional.of(mockPaidToUser));
+        when(groupRepo.findById(groupId)).thenReturn(Optional.of(mockGroup));
+        when(grpMemRepo.existsByGroup_GroupIDAndUser_UserID(groupId, paidById)).thenReturn(true);
+        when(grpMemRepo.existsByGroup_GroupIDAndUser_UserID(groupId, paidToId)).thenReturn(true);
+
+        // outstanding = (150 - 20) - (0 - 0) = 130.00 >= 100.00
+        when(expSpltRepo.allRecordedSplitsBetween(groupId, paidToId, paidById)).thenReturn(new BigDecimal("150.00"));
+        when(settlementRepo.allRecordedSettlementBetween(groupId, paidById, paidToId)).thenReturn(new BigDecimal("20.00"));
+        when(expSpltRepo.allRecordedSplitsBetween(groupId, paidById, paidToId)).thenReturn(BigDecimal.ZERO);
+        when(settlementRepo.allRecordedSettlementBetween(groupId, paidToId, paidById)).thenReturn(BigDecimal.ZERO);
+        when(settlementRepo.save(any(Settlement.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        SettlementResponseDTO response = settlementService.add(requestDTO, loggedInUser);
+
+        assertNotNull(response);
+        assertEquals(amount, response.amount());
+        assertEquals(paidById, response.paidBy());
+        assertEquals(paidToId, response.paidTo());
+        assertEquals(groupId, response.group());
+        verify(settlementRepo, times(1)).save(any(Settlement.class));
+    }
 
     // --- COUNT & LIST QUERY TESTS ---
 
     @Test
     @DisplayName("Should return group settlement count successfully")
     void countGroupSettlements_Success() {
-        // Arrange
         when(settlementRepo.countByGroup_GroupID(groupId)).thenReturn(5L);
 
-        // Act
         Long count = settlementService.countGroupSettlements(groupId);
 
-        // Assert
         assertEquals(5L, count);
         verify(settlementRepo).countByGroup_GroupID(groupId);
     }
@@ -268,13 +290,10 @@ class SettlementServiceTest {
     @Test
     @DisplayName("Should return list of settlements for a group")
     void getGroupSettlements_Success() {
-        // Arrange
         when(settlementRepo.findByGroup_GroupID(groupId)).thenReturn(List.of(mockSettlement));
 
-        // Act
         List<SettlementResponseDTO> results = settlementService.getGroupSettlements(groupId);
 
-        // Assert
         assertNotNull(results);
         assertEquals(1, results.size());
         assertEquals(groupId, results.get(0).group());
@@ -284,13 +303,10 @@ class SettlementServiceTest {
     @Test
     @DisplayName("Should return list of settlements by 'paidTo' user ID")
     void getByPaidTo_Success() {
-        // Arrange
         when(settlementRepo.findByPaidTo_UserID(paidToId)).thenReturn(List.of(mockSettlement));
 
-        // Act
         List<SettlementResponseDTO> results = settlementService.getByPaidTo(paidToId);
 
-        // Assert
         assertNotNull(results);
         assertEquals(1, results.size());
         assertEquals(paidToId, results.get(0).paidTo());
@@ -300,13 +316,10 @@ class SettlementServiceTest {
     @Test
     @DisplayName("Should return list of settlements by payer 'paidBy' user ID")
     void getByPayer_Success() {
-        // Arrange
         when(settlementRepo.findByPaidBy_UserID(paidById)).thenReturn(List.of(mockSettlement));
 
-        // Act
         List<SettlementResponseDTO> results = settlementService.getByPayer(paidById);
 
-        // Assert
         assertNotNull(results);
         assertEquals(1, results.size());
         assertEquals(paidById, results.get(0).paidBy());
@@ -316,13 +329,10 @@ class SettlementServiceTest {
     @Test
     @DisplayName("Should return list of settlements filtered by group and 'paidTo' user")
     void getByGroupPaidTo_Success() {
-        // Arrange
         when(settlementRepo.findByGroup_GroupIDAndPaidTo_UserID(groupId, paidToId)).thenReturn(List.of(mockSettlement));
 
-        // Act
         List<SettlementResponseDTO> results = settlementService.getByGroupPaidTo(groupId, paidToId);
 
-        // Assert
         assertNotNull(results);
         assertEquals(1, results.size());
         verify(settlementRepo).findByGroup_GroupIDAndPaidTo_UserID(groupId, paidToId);
@@ -331,13 +341,10 @@ class SettlementServiceTest {
     @Test
     @DisplayName("Should return list of settlements filtered by group and 'paidBy' user")
     void getByGroupPaidBy_Success() {
-        // Arrange
         when(settlementRepo.findByGroup_GroupIDAndPaidBy_UserID(groupId, paidById)).thenReturn(List.of(mockSettlement));
 
-        // Act
         List<SettlementResponseDTO> results = settlementService.getByGroupPaidBy(groupId, paidById);
 
-        // Assert
         assertNotNull(results);
         assertEquals(1, results.size());
         verify(settlementRepo).findByGroup_GroupIDAndPaidBy_UserID(groupId, paidById);

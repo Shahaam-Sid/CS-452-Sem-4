@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -20,8 +21,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.access.AccessDeniedException;
 
 import com.shahaam.equipend.auth.AuthService;
 import com.shahaam.equipend.auth.CredentialsUpdateResponseDTO;
@@ -32,6 +33,7 @@ import com.shahaam.equipend.auth.User;
 import com.shahaam.equipend.auth.UserRepository;
 import com.shahaam.equipend.auth.UsernameUpdateRequestDTO;
 import com.shahaam.equipend.config.JwtService;
+import com.shahaam.equipend.exceptions.InvalidPasswordException;
 import com.shahaam.equipend.exceptions.RepeatingCredentialException;
 import com.shahaam.equipend.exceptions.UniqueIdentifierAlreaydExistsException;
 
@@ -80,13 +82,32 @@ public class AuthServiceTest {
         when(userRepo.findById(userID)).thenReturn(Optional.of(user));
         when((passwordEncoder.matches(req.password(), user.getPassword()))).thenReturn(true);
 
-        CredentialsUpdateResponseDTO res = authService.updateUsername(userID, req);
+        CredentialsUpdateResponseDTO res = authService.updateUsername(userID, req, user);
 
         assertNotNull(res);
         assertEquals("itztestershahaam", res.username());
         assertEquals(userID, res.userID());
 
         verify(userRepo, times(1)).findById(userID);
+    }
+    @Test
+    void testpdateUsername_ThrowAccessDenied() {
+        UsernameUpdateRequestDTO req = new UsernameUpdateRequestDTO(
+            "Testing251126.", "itzTesterShahaam"
+        );
+
+        User dummy = new User();
+        dummy.setUserID(UUID.randomUUID());
+
+        AccessDeniedException exception = assertThrows(
+            AccessDeniedException.class,
+            () -> authService.updateUsername(userID, req, dummy)
+        );
+
+
+        assertTrue(exception.getMessage().contains("Denied"));
+
+        verify(userRepo, never()).findById(userID);
     }
     @Test
     void testUpdateUsername_ThrowBadCredentials() {
@@ -97,9 +118,9 @@ public class AuthServiceTest {
         when(userRepo.findById(userID)).thenReturn(Optional.of(user));
         when((passwordEncoder.matches(req.password(), user.getPassword()))).thenReturn(false);
 
-        BadCredentialsException exception = assertThrows(
-            BadCredentialsException.class,
-            () -> authService.updateUsername(userID, req)
+        InvalidPasswordException exception = assertThrows(
+            InvalidPasswordException.class,
+            () -> authService.updateUsername(userID, req, user)
         );
 
 
@@ -118,7 +139,7 @@ public class AuthServiceTest {
 
         RepeatingCredentialException exception = assertThrows(
             RepeatingCredentialException.class,
-            () -> authService.updateUsername(userID, req)
+            () -> authService.updateUsername(userID, req, user)
         );
 
 
@@ -138,7 +159,7 @@ public class AuthServiceTest {
 
         UniqueIdentifierAlreaydExistsException exception = assertThrows(
             UniqueIdentifierAlreaydExistsException.class,
-            () -> authService.updateUsername(userID, req)
+            () -> authService.updateUsername(userID, req, user)
         );
 
 
@@ -155,13 +176,32 @@ public class AuthServiceTest {
         when(userRepo.findById(userID)).thenReturn(Optional.of(user));
         when((passwordEncoder.matches(req.password(), user.getPassword()))).thenReturn(true);
 
-        CredentialsUpdateResponseDTO res = authService.updateEmail(userID, req);
+        CredentialsUpdateResponseDTO res = authService.updateEmail(userID, req, user);
 
         assertNotNull(res);
         assertEquals("shahaam@gmail.com", res.email());
         assertEquals(userID, res.userID());
 
         verify(userRepo, times(1)).findById(userID);
+    }
+    @Test
+    void testpdatEmail_ThrowAccessDenied() {
+        EmailUpdateRequestDTO req = new EmailUpdateRequestDTO(
+            "Testing251126.", "shahaam@gmail.com"
+        );
+
+        User dummy = new User();
+        dummy.setUserID(UUID.randomUUID());
+
+        AccessDeniedException exception = assertThrows(
+            AccessDeniedException.class,
+            () -> authService.updateEmail(userID, req, dummy)
+        );
+
+
+        assertTrue(exception.getMessage().contains("Denied"));
+
+        verify(userRepo, never()).findById(userID);
     }
     @Test
     void testUpdateEmail_ThrowBadCredentials() {
@@ -172,9 +212,9 @@ public class AuthServiceTest {
         when(userRepo.findById(userID)).thenReturn(Optional.of(user));
         when((passwordEncoder.matches(req.password(), user.getPassword()))).thenReturn(false);
 
-        BadCredentialsException exception = assertThrows(
-            BadCredentialsException.class,
-            () -> authService.updateEmail(userID, req)
+        InvalidPasswordException exception = assertThrows(
+            InvalidPasswordException.class,
+            () -> authService.updateEmail(userID, req, user)
         );
 
 
@@ -193,7 +233,7 @@ public class AuthServiceTest {
 
         RepeatingCredentialException exception = assertThrows(
             RepeatingCredentialException.class,
-            () -> authService.updateEmail(userID, req)
+            () -> authService.updateEmail(userID, req, user)
         );
 
 
@@ -213,7 +253,7 @@ public class AuthServiceTest {
 
         UniqueIdentifierAlreaydExistsException exception = assertThrows(
             UniqueIdentifierAlreaydExistsException.class,
-            () -> authService.updateEmail(userID, req)
+            () -> authService.updateEmail(userID, req, user)
         );
 
 
@@ -230,13 +270,33 @@ public class AuthServiceTest {
         when(userRepo.findById(userID)).thenReturn(Optional.of(user));
         when((passwordEncoder.matches(req.password(), user.getPassword()))).thenReturn(true);
 
-        CredentialsUpdateResponseDTO res = authService.updateName(userID, req);
+        CredentialsUpdateResponseDTO res = authService.updateName(userID, req, user);
 
         assertNotNull(res);
         assertEquals("Muhammad Shahaam", res.fullName());
         assertEquals(userID, res.userID());
 
         verify(userRepo, times(1)).findById(userID);
+    }
+    @Test
+    void testpdatName_ThrowAccessDenied() {
+        NameUpdateRequestDTO req = new NameUpdateRequestDTO(
+            "Testing251126.", "Muhammad Shahaam"
+        );
+
+
+        User dummy = new User();
+        dummy.setUserID(UUID.randomUUID());
+
+        AccessDeniedException exception = assertThrows(
+            AccessDeniedException.class,
+            () -> authService.updateName(userID, req, dummy)
+        );
+
+
+        assertTrue(exception.getMessage().contains("Denied"));
+
+        verify(userRepo, never()).findById(userID);
     }
     @Test
     void testUpdateName_ThrowBadCredentials() {
@@ -247,9 +307,9 @@ public class AuthServiceTest {
         when(userRepo.findById(userID)).thenReturn(Optional.of(user));
         when((passwordEncoder.matches(req.password(), user.getPassword()))).thenReturn(false);
 
-        BadCredentialsException exception = assertThrows(
-            BadCredentialsException.class,
-            () -> authService.updateName(userID, req)
+        InvalidPasswordException exception = assertThrows(
+            InvalidPasswordException.class,
+            () -> authService.updateName(userID, req, user)
         );
 
 
@@ -268,7 +328,7 @@ public class AuthServiceTest {
 
         RepeatingCredentialException exception = assertThrows(
             RepeatingCredentialException.class,
-            () -> authService.updateName(userID, req)
+            () -> authService.updateName(userID, req, user)
         );
 
 
@@ -288,13 +348,32 @@ public class AuthServiceTest {
         when(passwordEncoder.encode(req.newPassword())).thenReturn("$2a$10$fakeHashForTest");
         
 
-        CredentialsUpdateResponseDTO res = authService.updatePassword(userID, req);
+        CredentialsUpdateResponseDTO res = authService.updatePassword(userID, req, user);
 
         assertNotNull(res);
         assertEquals("shahaam", res.username());
         assertEquals(userID, res.userID());
 
         verify(userRepo, times(1)).findById(userID);
+    }
+    @Test
+    void testpdatPassword_ThrowAccessDenied() {
+        PasswordUpdateRequestDTO req = new PasswordUpdateRequestDTO(
+            "Testing251126.", "Testing2222."
+        );
+
+        User dummy = new User();
+        dummy.setUserID(UUID.randomUUID());
+
+        AccessDeniedException exception = assertThrows(
+            AccessDeniedException.class,
+            () -> authService.updatePassword(userID, req, dummy)
+        );
+
+
+        assertTrue(exception.getMessage().contains("Denied"));
+
+        verify(userRepo, never()).findById(userID);
     }
     @Test
     void testUpdatePassword_ThrowBadCredentials() {
@@ -306,9 +385,9 @@ public class AuthServiceTest {
         when((passwordEncoder.matches(req.currentPassword(), user.getPassword()))).thenReturn(false);
 
 
-        BadCredentialsException exception = assertThrows(
-            BadCredentialsException.class,
-            () -> authService.updatePassword(userID, req)
+        InvalidPasswordException exception = assertThrows(
+            InvalidPasswordException.class,
+            () -> authService.updatePassword(userID, req, user)
         );
 
 
@@ -329,7 +408,7 @@ public class AuthServiceTest {
 
         RepeatingCredentialException exception = assertThrows(
             RepeatingCredentialException.class,
-            () -> authService.updatePassword(userID, req)
+            () -> authService.updatePassword(userID, req, user)
         );
 
 

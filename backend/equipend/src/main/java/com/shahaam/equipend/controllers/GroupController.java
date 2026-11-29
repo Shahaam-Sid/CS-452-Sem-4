@@ -4,6 +4,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
+import com.shahaam.equipend.auth.User;
 import com.shahaam.equipend.dto.GroupRequestDTO;
 import com.shahaam.equipend.dto.GroupResponseDTO;
 import com.shahaam.equipend.dto.GroupUpdateRequestDTO;
@@ -16,6 +17,7 @@ import java.net.URI;
 import java.util.UUID;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -56,17 +58,21 @@ public class GroupController {
     @PatchMapping("/{id}")
     public ResponseEntity<GroupResponseDTO> updateGroup(
         @PathVariable UUID id,
-        @RequestBody @Valid GroupUpdateRequestDTO req
+        @RequestBody @Valid GroupUpdateRequestDTO req,
+        @AuthenticationPrincipal User loggedInUser
     ) {
-        GroupResponseDTO res = gs.update(req, id);
+        GroupResponseDTO res = gs.update(req, id, loggedInUser);
 
         return ResponseEntity.ok(res);
     }
     
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteGroup(@PathVariable UUID id) {
+    public ResponseEntity<Void> deleteGroup(
+        @PathVariable UUID id,
+        @AuthenticationPrincipal User loggedInUser 
+    ) {
     
-        gs.delete(id);
+        gs.delete(id, loggedInUser);
 
         return ResponseEntity.noContent().build();
     }

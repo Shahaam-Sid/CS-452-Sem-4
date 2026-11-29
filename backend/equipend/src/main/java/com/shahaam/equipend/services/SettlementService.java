@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -15,7 +16,6 @@ import com.shahaam.equipend.exceptions.InvalidAmountException;
 import com.shahaam.equipend.exceptions.MemberNotInGroupException;
 import com.shahaam.equipend.exceptions.RecordNotFoundException;
 import com.shahaam.equipend.exceptions.UserConflictException;
-import com.shahaam.equipend.interfaces.ServicesInterface;
 import com.shahaam.equipend.models.Group;
 import com.shahaam.equipend.models.Settlement;
 import com.shahaam.equipend.repositories.ExpenseSplitsRepository;
@@ -27,14 +27,13 @@ import lombok.RequiredArgsConstructor;
 
 @Service 
 @RequiredArgsConstructor 
-public class SettlementService implements ServicesInterface<SettlementResponseDTO, SettlementRequestDTO, Void> {
+public class SettlementService {
     private final SettlementsRepository settlementRepo;
     private final UserRepository userRepo;
     private final GroupsRepository groupRepo;
     private final GroupMembersRepository grpMemRepo;
     private final ExpenseSplitsRepository expSpltRepo;
 
-    @Override
     @Transactional(readOnly = true)
     public SettlementResponseDTO get(UUID settlementId) {
 
@@ -44,9 +43,11 @@ public class SettlementService implements ServicesInterface<SettlementResponseDT
         return mapToSettlementResponseDTO(settlement);
     }
 
-    @Override
     @Transactional
-    public SettlementResponseDTO add(SettlementRequestDTO req) {
+    public SettlementResponseDTO add(SettlementRequestDTO req, User loggedInUser) {
+
+        if (loggedInUser == null || !grpMemRepo.existsByGroup_GroupIDAndUser_UserID(req.group(), loggedInUser.getUserID()))
+            throw new AccessDeniedException("Access denied settlement creation");
 
         if (req.paidBy().equals(req.paidTo())) throw new UserConflictException();
 
