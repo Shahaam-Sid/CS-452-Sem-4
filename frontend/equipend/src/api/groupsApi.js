@@ -7,6 +7,7 @@ const ENDPOINTS = {
   membershipsOfUser: (userId) => `/member/user/${userId}`,
   membersOfGroup: (groupId) => `/member/group/${groupId}`,
   addMember: "/member",
+  removeMember: (groupId, userId) => `/member/remove/group/${groupId}/user/${userId}`,
 };
 
 // Spring returns either a plain array or a Page object with a `content` array.
@@ -60,4 +61,18 @@ export async function getMyGroups(userId) {
 export async function addGroupMember(groupId, userId) {
   const { data } = await api.post(ENDPOINTS.addMember, { user: userId, group: groupId });
   return normalizeMembership(data);
+}
+// changes: { name?, description? } - only the fields that changed
+export async function updateGroup(id, changes) {
+  const { data } = await api.patch(ENDPOINTS.group(id), changes);
+  return normalizeGroup(data);
+}
+
+export async function deleteGroup(id) {
+  await api.delete(ENDPOINTS.group(id));
+}
+
+// Also used for "Leave group" (userId = the logged-in user).
+export async function removeGroupMember(groupId, userId) {
+  await api.delete(ENDPOINTS.removeMember(groupId, userId));
 }

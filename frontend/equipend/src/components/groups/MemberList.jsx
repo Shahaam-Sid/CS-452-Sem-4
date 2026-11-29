@@ -1,5 +1,6 @@
 import Avatar from "../ui/Avatar";
 import Badge from "../ui/Badge";
+import Button from "../ui/Button";
 import { formatDate, shortId } from "../../utils/format";
 import { cn } from "../../utils/cn";
 
@@ -10,6 +11,8 @@ export default function MemberList({
   getDisplayName = (m) => `Member ${shortId(m.userId)}`,
   getAvatarName = (m) => getDisplayName(m),
   getUsername = () => null,
+  onRemove, // (member) => void; the button is hidden on your own row (use "Leave group")
+  removeLabel = "Remove",
   emptyText = "No members yet.",
   className,
 }) {
@@ -31,6 +34,17 @@ export default function MemberList({
               {details && <p className="truncate text-xs text-gray-500">{details}</p>}
             </div>
             {currentUserId && m.userId === currentUserId && <Badge variant="info">You</Badge>}
+            {onRemove && m.userId !== currentUserId && (
+              <Button
+                size="sm"
+                variant="ghost"
+                className="text-red-600 hover:bg-red-50"
+                aria-label={`${removeLabel} ${getDisplayName(m)}`}
+                onClick={() => onRemove(m)}
+              >
+                {removeLabel}
+              </Button>
+            )}
           </li>
         );
       })}

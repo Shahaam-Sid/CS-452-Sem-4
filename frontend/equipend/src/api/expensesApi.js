@@ -59,10 +59,14 @@ export async function getExpenseSplits(expenseId) {
 export async function getMyShares(userId) {
   const { data } = await api.get(ENDPOINTS.splitsByUser(userId));
   const splits = unwrapList(data).map(normalizeSplit);
-  const expenses = await Promise.all(
+  const results = await Promise.allSettled(
     splits.map(async (s) => ({ ...(await getExpense(s.expenseId)), myShare: s.shareAmount }))
   );
-  return expenses.sort(newestFirst);
+  // After leaving a group, its expenses may be forbidden; skip those instead of failing the page.
+  const blocked = (r) => [403, 404].includes(r.reason?.response?.status);
+  const failed = results.find((r) => r.status === "rejected" && !blocked(r));
+  if (failed) throw failed.reason;
+  return results.filter((r) => r.status === "fulfilled").map((r) => r.value).sort(newestFirst);
 }
 
 // payload: { title, amount, groupID, createdBy, paidBy, splitType, participants, participantShare }

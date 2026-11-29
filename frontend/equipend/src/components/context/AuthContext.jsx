@@ -69,6 +69,16 @@ export function AuthProvider({ children }) {
     setAuth({ token: response.token, user, exp: claims.exp });
   }, []);
 
+  // `response` is CredentialsUpdateResponseDTO (no token), so the current token is kept.
+  const updateUser = useCallback((response) => {
+    setAuth((prev) => {
+      if (!prev.user || prev.user.id !== response.userID) return prev;
+      const user = mapAuthResponse(response);
+      localStorage.setItem(USER_KEY, JSON.stringify(user));
+      return { ...prev, user };
+    });
+  }, []);
+
   // The session ended without the user asking (token expired or rejected by the server).
   const endSession = useCallback(() => {
     if (!localStorage.getItem(TOKEN_KEY)) return; // already logged out; ignore late events
@@ -91,8 +101,8 @@ export function AuthProvider({ children }) {
   }, [endSession]);
 
   const value = useMemo(
-    () => ({ user: auth.user, token: auth.token, isAuthenticated: !!auth.token, login, logout }),
-    [auth.user, auth.token, login, logout]
+    () => ({ user: auth.user, token: auth.token, isAuthenticated: !!auth.token, login, logout, updateUser }),
+    [auth.user, auth.token, login, logout, updateUser]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -29,7 +29,7 @@ export default function LoginForm({ onSubmit, defaultValues, submitLabel = "Log 
       <Alert variant="error">{serverError}</Alert>
 
       <Input
-        label="Username or email"
+        label="Username or Email"
         autoComplete="username"
         leftIcon={<User size={16} />}
         error={errors.identifier?.message}

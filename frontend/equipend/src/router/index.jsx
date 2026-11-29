@@ -11,6 +11,7 @@ import Dashboard from "../pages/Dashboard";
 import Groups from "../pages/Groups";
 import GroupDetail from "../pages/GroupDetail";
 import Expenses from "../pages/Expenses";
+import EditProfile from "../pages/EditProfile";
 import NotFound from "../pages/NotFound";
 import RouteError from "../pages/RouteError";
 
@@ -39,6 +40,7 @@ export const router = createBrowserRouter([
                   { path: "groups", element: <Groups />, handle: { title: "Groups" } },
                   { path: "groups/:groupId", element: <GroupDetail />, handle: { title: "Group Details" } },
                   { path: "expenses", element: <Expenses />, handle: { title: "Expenses" } },
+                  { path: "profile", element: <EditProfile />, handle: { title: "Edit profile" } },
                   {
                     path: "*",
                     element: <NotFound fullScreen={false} homePath="/dashboard" homeLabel="Back to dashboard" />,

@@ -4,7 +4,7 @@ export const TOKEN_KEY = "token";
 export const UNAUTHORIZED_EVENT = "auth:unauthorized";
 
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080/api",
+  baseURL: import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080/api/v1",
   timeout: 10000,
   headers: { "Content-Type": "application/json" },
 });
@@ -38,7 +38,11 @@ api.interceptors.response.use(
     const status = error.response?.status;
     const sentToken = Boolean(error.config?.headers?.Authorization);
 
-    if (status === 401 && sentToken) {
+    // Controller errors (e.g. a wrong password on the profile page) carry a `path`;
+    // the security entry point's "Authentication required" body does not.
+    const fromController = Boolean(error.response?.data?.path);
+
+    if (status === 401 && sentToken && !fromController) {
       window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
     }
 

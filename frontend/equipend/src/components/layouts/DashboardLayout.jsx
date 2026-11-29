@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Outlet, useLocation, useMatches, useNavigate } from "react-router-dom";
+import { UserPen } from "lucide-react";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
 import Footer from "./Footer";
@@ -30,6 +31,10 @@ export default function DashboardLayout({
   // title comes from the deepest matched route that defines handle.title
   const title = [...matches].reverse().find((m) => m.handle?.title)?.handle.title ?? "";
 
+  const defaultMenuItems = [
+    { label: "Edit profile", icon: <UserPen size={16} />, onClick: () => navigate("/dashboard/profile") },
+  ];
+
   const handleLogout = () => {
     logout();
     navigate(logoutRedirect, { replace: true });
@@ -50,7 +55,7 @@ export default function DashboardLayout({
           title={title}
           user={user}
           onLogout={handleLogout}
-          menuItems={userMenuItems}
+          menuItems={userMenuItems ?? defaultMenuItems}
           rightSlot={topbarRight}
           onMenuClick={() => setDrawerPath(pathname)}
         />

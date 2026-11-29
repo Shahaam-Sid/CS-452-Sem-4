@@ -36,3 +36,5 @@ export const createExpenseSplitRequestForm = () => ({ ...ExpenseSplitRequestForm
 export const createGroupMemberRequestForm = () => ({ ...GroupMemberRequestForm });
 export const createGroupRequestForm = () => ({ ...GroupRequestForm });
 export const createSettlementRequestForm = () => ({ ...SettlementRequestForm });
+export const GroupUpdateRequestForm = Object.freeze({ name: "", description: "" });
+export const createGroupUpdateRequestForm = () => ({ ...GroupUpdateRequestForm });
